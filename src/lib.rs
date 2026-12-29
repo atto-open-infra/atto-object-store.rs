@@ -45,7 +45,13 @@ impl ObjectStore for MemoryStore {
         }
         let sequence = self.sequence.checked_add(1).ok_or(Error::Exhausted)?;
         let version = Version(sequence.to_string());
-        self.objects.insert(key.to_owned(), Object { version: version.clone(), bytes });
+        self.objects.insert(
+            key.to_owned(),
+            Object {
+                version: version.clone(),
+                bytes,
+            },
+        );
         self.sequence = sequence;
         Ok(version)
     }
@@ -57,17 +63,28 @@ mod tests {
     fn stale_manifest_cannot_replace_new_manifest() {
         let mut s = MemoryStore::default();
         let v1 = s.put("manifest", vec![1], Condition::Absent).unwrap();
-        let v2 = s.put("manifest", vec![2], Condition::Match(v1.clone())).unwrap();
+        let v2 = s
+            .put("manifest", vec![2], Condition::Match(v1.clone()))
+            .unwrap();
         assert_ne!(v1, v2);
-        assert_eq!(s.put("manifest", vec![3], Condition::Match(v1)), Err(Error::PreconditionFailed));
+        assert_eq!(
+            s.put("manifest", vec![3], Condition::Match(v1)),
+            Err(Error::PreconditionFailed)
+        );
         assert_eq!(s.get("manifest").unwrap().unwrap().bytes, vec![2]);
     }
     #[test]
     fn create_if_absent_and_missing_match() {
         let mut s = MemoryStore::default();
         let v = s.put("immutable", vec![1], Condition::Absent).unwrap();
-        assert_eq!(s.put("immutable", vec![2], Condition::Absent), Err(Error::PreconditionFailed));
-        assert_eq!(s.put("missing", vec![2], Condition::Match(v)), Err(Error::PreconditionFailed));
+        assert_eq!(
+            s.put("immutable", vec![2], Condition::Absent),
+            Err(Error::PreconditionFailed)
+        );
+        assert_eq!(
+            s.put("missing", vec![2], Condition::Match(v)),
+            Err(Error::PreconditionFailed)
+        );
         assert_eq!(s.get("immutable").unwrap().unwrap().bytes, vec![1]);
     }
     #[test]
@@ -77,6 +94,9 @@ mod tests {
         let b = s.put("key", vec![2], Condition::Match(a.clone())).unwrap();
         let c = s.put("key", vec![1], Condition::Match(b)).unwrap();
         assert_ne!(a, c);
-        assert_eq!(s.put("key", vec![9], Condition::Match(a)), Err(Error::PreconditionFailed));
+        assert_eq!(
+            s.put("key", vec![9], Condition::Match(a)),
+            Err(Error::PreconditionFailed)
+        );
     }
 }
